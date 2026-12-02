@@ -11,6 +11,14 @@ const formatLastPlayed = durationFormatter<string>(
 // 
 // type defs/aliases
 // 
+
+export type TurnPhase = "play" | "show" | "crib";
+export const phaseMap: Record<TurnPhase, TurnPhase> = {
+    "play": "show",
+    "show": "crib",
+    "crib": "play"
+}
+
 export type GameResult = {
     winner : string
     players : string[]
@@ -279,3 +287,7 @@ export const generateDummyTurnsArray = (p1 : string, p2 : string) => {
 
     return turnsArr
 }
+
+export const capitalize = (str: string) => str.split("")
+    .map((c, i) => i === 0 ? c.toUpperCase() : c)
+    .join("");

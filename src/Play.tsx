@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { type Turn, type GameResult } from "./GameResults";
+import { type Turn, type GameResult, type TurnPhase, phaseMap, capitalize } from "./GameResults";
 
 import { WinnerDialog } from "./components/WinnerDialog";
 import { TurnInfo } from "./components/TurnInfo";
@@ -16,17 +16,9 @@ type PlayProps = {
     currentPlayers: string[]
 }
 
-
-
 export const Play: React.FC<PlayProps> = ({ addNewGameResult, setTitle, currentPlayers }) => {
     const WINNING_SCORE = 121;
 
-    type TurnPhase = "play" | "show" | "crib";
-    const phaseMap: Record<TurnPhase, TurnPhase> = {
-        "play": "show",
-        "show": "crib",
-        "crib": "play"
-    }
 
     // 
     // react hooks
@@ -65,6 +57,8 @@ export const Play: React.FC<PlayProps> = ({ addNewGameResult, setTitle, currentP
 
     const winnerIndex = totals.findIndex(t => t >= WINNING_SCORE);
     const nextPhase = phaseMap[phase];
+    const currentTurn = turns[turns.length -1];
+    const subText = phase === "play" ? "Peg each point" : phase === 'show' ? `${currentPlayers.find(p => p !== dealer)} scores first` : phase === 'crib' ? `${dealer} scores the crib` : ""; 
 
     // disallow advancing turn if show phase AND not ALL scores set, or crib and not SOME score set
     const disableAdvance =
@@ -116,115 +110,119 @@ export const Play: React.FC<PlayProps> = ({ addNewGameResult, setTitle, currentP
             }
         });
         setTurns([...turns, newTurn])
+        setDealer(currentPlayers.find(p => p !== dealer) ?? "");
     }
-
-    const clearScoreInputs = () => {
-        setDealer(null);
-    }
-
-    const capitalize = (str: string) => str.split("")
-        .map((c, i) => i === 0 ? c.toUpperCase() : c)
-        .join("");
 
     // 
     // return jsx
     // 
     return (
         <>
-            <TurnInfo
-                num={turns.length}
-                phase={capitalize(phase)}
-            />
-            <div className="flex justify-center">
-                {phase === "play" && currentPlayers.map((p, index) => {
-                    return (
-                        <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
-                            <div className="card-body p-5">
-                                <PlayerInfo
-                                    name={p}
-                                    score={totals[index]}
-                                    reverse={index > 0}
-                                />
-                                <div className="justify-center card-actions">
-                                    <button
-                                        className="btn"
-                                        onClick={() => pegForPlayer(p)}
-                                    >
-                                        Peg
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    )
-                })}
-                {phase === "show" && currentPlayers.map((p, index) => {
-                    return (
-                        <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
-                            <div className="card-body p-5">
-                                <PlayerInfo
-                                    name={p}
-                                    score={totals[index]}
-                                    reverse={index > 0}
-                                />
-                                <div className="justify-center card-actions">
-                                    <ScoreInput
-                                        disabled={Object.hasOwn(turns[turns.length - 1][index], "show")}
-                                        updater={(score: number) => updatePlayerScoreThisTurn(p, score)}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    )
-                })}
-                {phase === 'crib' && (
-                    <div className="flex-column">
-                        <div className="flex justify-between">
-                            {currentPlayers.map((p, index) => {
-                                return (
+        {!dealer ? (
+            <div className="card card-xl shadow-sm lg:w-96 p-5 text-center mx-auto">
+                <h2 className="my-5">Who deals first?</h2>
+                <DealerPicker
+                    players={currentPlayers}
+                    dealer={dealer}
+                    updater={(player : string) => setDealer(player)}
+                />
+            </div>
+            ) : (
+            <>
+                <TurnInfo
+                    num={turns.length}
+                    phase={phase}
+                    subText={subText}
+                />
+                <div className="flex justify-center lg:w-100 mx-auto">
+                    {phase === "play" && currentPlayers.map((p, index) => {
+                        return (
+                            <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
+                                <div className="card-body p-5">
                                     <PlayerInfo
                                         name={p}
                                         score={totals[index]}
                                         reverse={index > 0}
-                                        key={p}
+                                        isDealer={p === dealer}
                                     />
-                                )
-                            })}
-                        </div>
-                        <div className="card w-96 bg-base-100 card-xl shadow-sm">
-                            <div className="card-body">
-                                <DealerPicker
-                                    players={currentPlayers}
-                                    dealer={dealer}
-                                    updater={(player : string) => setDealer(player)}
-                                />
-                                <ScoreInput
-                                    disabled={dealer === null || turns[turns.length - 1].some(
-                                        ts => Object.hasOwn(ts, "crib")
-                                    )}
-                                    updater={
-                                        (score: number) => dealer && updatePlayerScoreThisTurn(dealer, score)
-                                    }
-                                />
+                                    <div className="justify-center card-actions">
+                                        <button
+                                            className="btn"
+                                            onClick={() => pegForPlayer(p)}
+                                        >
+                                            Peg
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-            <WinnerDialog
-                winner={currentPlayers[winnerIndex]}
-                callback={declareWinner}
-            />
-            <AdvanceButton
-                text={nextPhase === "play" ? "Next Turn" : `${capitalize(nextPhase)} Phase`}
-                disable={disableAdvance}
-                callback={() => {
-                    if (phase === "crib") {
-                        incrementTurn();
+                        )
+                    })}
+                    {phase === "show" && currentPlayers.map((p, index) => {
+                        // dealer scores second - disable if dealer and no scores, or not deal and ANY scores, or BOTH players scored
+                        let disableScoring = (p === dealer && !currentTurn.some(s => s.show != null)) 
+                                        || (p !== dealer && currentTurn.some(s => s.show != null))
+                                        || currentTurn.every(s => s.show != null);
+                        return (
+                            <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
+                                <div className="card-body p-5">
+                                    <PlayerInfo
+                                        name={p}
+                                        score={totals[index]}
+                                        reverse={index > 0}
+                                        isDealer={p === dealer}
+                                    />
+                                    <div className="justify-center card-actions gap-5">
+                                        <ScoreInput
+                                            disabled={disableScoring}
+                                            updater={(score: number) => updatePlayerScoreThisTurn(p, score)}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        )
+                    })}
+                    {phase === 'crib' && currentPlayers.map( (p, index) => {
+                        return (
+                        <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
+                                <div className="card-body p-5">
+                                    <PlayerInfo
+                                        name={p}
+                                        score={totals[index]}
+                                        reverse={index > 0}
+                                        isDealer={p === dealer}
+                                    />
+                                    {dealer === p && (
+                                        <div className="justify-center card-actions gap-5">
+                                            <ScoreInput
+                                                disabled={turns[turns.length - 1].some(
+                                                    ts => ts.crib != null
+                                                )}
+                                                updater={(score: number) => updatePlayerScoreThisTurn(p, score)}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )
+                    })
                     }
-                    clearScoreInputs();
-                    incrementPhase();
-                }}
-            />
+                </div>
+                <WinnerDialog
+                    winner={currentPlayers[winnerIndex]}
+                    callback={declareWinner}
+                />
+                <AdvanceButton
+                    text={nextPhase === "play" ? "Next Turn" : `${capitalize(nextPhase)} Phase`}
+                    disable={disableAdvance}
+                    callback={() => {
+                        if (phase === "crib") {
+                            incrementTurn();
+                        }
+                        incrementPhase();
+                    }}
+                />
+            </>
+        )}
         </>
     )
 }
