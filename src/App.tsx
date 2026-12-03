@@ -1,13 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import localforage from 'localforage';
 import {
     HashRouter,
     Routes,
     Route
 } from 'react-router';
-import './App.css';
-import { getGameDurations, getGeneralFacts, getLeaderBoard, getPreviousPlayers, getWinStreaks, type GameResult } from './GameResults';
+import localforage from 'localforage';
+import {
+    saveGameToCloud,
+    loadGamesFromCloud
+} from './tca-cloud-api';
+import { 
+    getGameDurations,
+    getGeneralFacts,
+    getLeaderBoard,
+    getPreviousPlayers,
+    getWinStreaks,
+    type GameResult 
+} from './GameResults';
 
+import './App.css';
 import { APP_TITLE, Home } from './Home';
 import { Setup } from './Setup';
 import { Play } from './Play';
@@ -72,6 +83,7 @@ const App = () => {
     const [title, setTitle] = useState(APP_TITLE);
     const [theme, setTheme] = useState(DEFAULT_THEME);
     const [emailInDialog, setEmailInDialog] = useState("");
+    const [emailForCloudApi, setEmailForCloudApi] = useState("");
 
     useEffect(() => {
         const loadTheme = async() => {
@@ -93,7 +105,10 @@ const App = () => {
         const loadEmail = async() => {
             const savedEmail = await localforage.getItem<string>("email") ?? "";
 
-            if (!ignore) setEmailInDialog(savedEmail);
+            if (!ignore) {
+                setEmailInDialog(savedEmail);
+                setEmailForCloudApi(savedEmail);
+            }
         }
 
         let ignore = false;
@@ -109,7 +124,26 @@ const App = () => {
     // 
     // derived or calculated state and helper funcs
     // 
-    const addNewGameResult = (newGameResult: GameResult) => setGameResults([...gameResults, newGameResult]);
+    const addNewGameResult = async (newGameResult: GameResult) => {
+        
+        try {
+            // save the new game result to the cloud
+            if (emailForCloudApi.length > 0) {
+                await saveGameToCloud(
+                    emailForCloudApi,
+                    "tca-cribbage-26f",
+                    newGameResult.end,
+                    newGameResult
+                )
+            }
+
+            // optimistically update the lifted state
+            setGameResults([...gameResults, newGameResult]);
+        } catch(error) {
+            console.error(error);
+        }
+
+    };
 
     // 
     // return jsx
@@ -284,10 +318,16 @@ const App = () => {
                                 <button
                                     className="btn"
                                     onClick={
-                                        async () => await localforage.setItem(
-                                            "email",
-                                            emailInDialog,
-                                        )
+                                        async () => {
+                                            const emailThatWasSaved =  await localforage.setItem(
+                                                "email",
+                                                emailInDialog,
+                                            );
+
+                                            if (emailThatWasSaved.length > 0) {
+                                                setEmailForCloudApi(emailThatWasSaved);
+                                            }
+                                        }
                                     }
                                 >
                                     Save
