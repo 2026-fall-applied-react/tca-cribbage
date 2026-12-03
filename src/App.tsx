@@ -89,6 +89,23 @@ const App = () => {
         }
     }, []);
 
+    useEffect(() => {
+        const loadEmail = async() => {
+            const savedEmail = await localforage.getItem<string>("email") ?? "";
+
+            if (!ignore) setEmailInDialog(savedEmail);
+        }
+
+        let ignore = false;
+        loadEmail();
+
+        // clean up method - runs after effect runs so will not run again
+        return () => {
+            ignore = true;
+        }
+    }, []);
+
+
     // 
     // derived or calculated state and helper funcs
     // 
@@ -267,9 +284,10 @@ const App = () => {
                                 <button
                                     className="btn"
                                     onClick={
-                                        () => {
-                                            console.log(emailInDialog)
-                                        }
+                                        async () => await localforage.setItem(
+                                            "email",
+                                            emailInDialog,
+                                        )
                                     }
                                 >
                                     Save
