@@ -24,49 +24,6 @@ import { Setup } from './Setup';
 import { Play } from './Play';
 import { generateDummyTurnsArray } from './GameResults';
 
-const dummyGameResults: GameResult[] = [
-    {
-        winner: "Bryson",
-        players: [
-            "Zack",
-            "Bryson",
-        ],
-        turns: generateDummyTurnsArray("Zack", "Bryson"),
-        start: "2026-10-03T22:56:44.285Z",
-        end: "2026-10-03T23:06:59.285Z",
-    },
-    {
-        winner: "Bryson",
-        players: [
-            "Bryson",
-            "Suzzie",
-        ],
-        turns: generateDummyTurnsArray("Bryson", "Suzzie"),
-        start: "2026-10-03T22:56:44.285Z",
-        end: "2026-10-03T23:06:59.285Z",
-    },
-    {
-        winner: "Zack",
-        players: [
-            "Zack",
-            "Suzzie",
-        ],
-        turns: generateDummyTurnsArray("Zack", "Suzzie"),
-        start: "2026-10-03T22:56:44.285Z",
-        end: "2026-10-03T23:06:59.285Z",
-    },
-    {
-        winner: "John",
-        players: [
-            "John",
-            "Tom",
-        ],
-        turns: generateDummyTurnsArray("John", "Tom"),
-        start: "2026-10-05T22:56:44.285Z",
-        end: "2026-10-05T23:16:02.285Z",
-    },
-];
-
 const DEFAULT_THEME = "light";
 const OTHER_THEME = "dark";
 
@@ -77,8 +34,7 @@ const App = () => {
 
     const emailDialog = useRef<HTMLDialogElement>(null);
 
-    // const [gameResults, setGameResults] = useState<GameResult[]>([]);
-    const [gameResults, setGameResults] = useState<GameResult[]>(dummyGameResults);
+    const [gameResults, setGameResults] = useState<GameResult[]>([]);
     const [currentPlayers, setCurrentPlayers] = useState<string[]>([]);
     const [title, setTitle] = useState(APP_TITLE);
     const [theme, setTheme] = useState(DEFAULT_THEME);
@@ -119,6 +75,27 @@ const App = () => {
             ignore = true;
         }
     }, []);
+
+    useEffect(() => {
+        const loadGameResults = async() => {
+            const savedGameResults = await loadGamesFromCloud(
+                emailForCloudApi,
+                "tca-cribbage-26f"
+            ) ?? [];
+
+            if (!ignore) {
+                setGameResults(savedGameResults);
+            }
+        }
+
+        let ignore = false;
+        loadGameResults();
+
+        // clean up method - runs after effect runs so will not run again
+        return () => {
+            ignore = true;
+        }
+    }, [emailForCloudApi]);
 
 
     // 
