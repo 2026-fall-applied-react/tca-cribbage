@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { type Turn, type GameResult, type TurnPhase, phaseMap, capitalize } from "./GameResults";
+import { type Turn, type GameResult, type TurnPhase, phaseMap, capitalize, type TurnScore } from "./GameResults";
 
 import { WinnerDialog } from "./components/WinnerDialog";
 import { TurnInfo } from "./components/TurnInfo";
@@ -9,6 +9,7 @@ import { AdvanceButton } from "./components/AdvanceButton";
 import { ScoreInput } from "./components/ScoreInput";
 import { PlayerInfo } from "./components/PlayerInfo";
 import { DealerPicker } from "./components/DealerPicker";
+import { EditableTurn } from "./components/EditableTurn";
 
 type PlayProps = {
     addNewGameResult: (r: GameResult) => void
@@ -18,7 +19,6 @@ type PlayProps = {
 
 export const Play: React.FC<PlayProps> = ({ addNewGameResult, setTitle, currentPlayers }) => {
     const WINNING_SCORE = 121;
-
 
     // 
     // react hooks
@@ -34,11 +34,21 @@ export const Play: React.FC<PlayProps> = ({ addNewGameResult, setTitle, currentP
     ]);
     const [phase, setPhase] = useState<TurnPhase>("play");
     const [dealer, setDealer] = useState<string | null>(null);
+    const [playerEditing, setPlayerEditing] = useState("");
+    const [scoreBeingEdited, setScoreBeingEdited] = useState<TurnScore | null>(null)
 
     useEffect(
         () => setTitle("Play"),
         []
     );
+
+    useEffect(
+        () => {
+            if (playerEditing === "") {
+                setScoreBeingEdited(null);
+            }
+        }
+    , [playerEditing])
 
     const nav = useNavigate();
 
@@ -120,6 +130,7 @@ export const Play: React.FC<PlayProps> = ({ addNewGameResult, setTitle, currentP
         <>
         {!dealer ? (
             <div className="card card-xl shadow-sm lg:w-96 p-5 text-center mx-auto">
+
                 <h2 className="my-5">Who deals first?</h2>
                 <DealerPicker
                     players={currentPlayers}
@@ -134,78 +145,136 @@ export const Play: React.FC<PlayProps> = ({ addNewGameResult, setTitle, currentP
                     phase={phase}
                     subText={subText}
                 />
-                <div className="flex justify-center lg:w-100 mx-auto">
-                    {phase === "play" && currentPlayers.map((p, index) => {
-                        return (
-                            <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
-                                <div className="card-body p-5">
-                                    <PlayerInfo
-                                        name={p}
-                                        score={totals[index]}
-                                        reverse={index > 0}
-                                        isDealer={p === dealer}
-                                    />
-                                    <div className="justify-center card-actions">
-                                        <button
-                                            className="btn"
-                                            onClick={() => pegForPlayer(p)}
-                                        >
-                                            Peg
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )
-                    })}
-                    {phase === "show" && currentPlayers.map((p, index) => {
-                        // dealer scores second - disable if dealer and no scores, or not deal and ANY scores, or BOTH players scored
-                        let disableScoring = (p === dealer && !currentTurn.some(s => s.show != null)) 
-                                        || (p !== dealer && currentTurn.some(s => s.show != null))
-                                        || currentTurn.every(s => s.show != null);
-                        return (
-                            <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
-                                <div className="card-body p-5">
-                                    <PlayerInfo
-                                        name={p}
-                                        score={totals[index]}
-                                        reverse={index > 0}
-                                        isDealer={p === dealer}
-                                    />
-                                    <div className="justify-center card-actions gap-5">
-                                        <ScoreInput
-                                            disabled={disableScoring}
-                                            updater={(score: number) => updatePlayerScoreThisTurn(p, score)}
+                <div className="drawer drawer-end">
+                    {/* checkbox to control sidebar */}
+                    <input
+                        id="edit-drawer"
+                        type="checkbox"
+                        className="drawer-toggle"
+                        checked={playerEditing !== ""}
+                        onChange={e => { if (!e.target.checked) setPlayerEditing("") }}
+                    />
+                    <div className="drawer-side">
+                        {/* label to click outside and close overlay */}
+                        <label
+                            htmlFor="edit-drawer"
+                            aria-label="close sidebar"
+                            className="drawer-overlay"
+                        ></label>
+                        <ul className="bg-base-200 min-h-full w-80 p-4">
+                            <li className="flex justify-end">
+                                <button
+                                    className="btn"
+                                    onClick={() => {
+                                        setPlayerEditing("");
+                                    }}
+                                >
+                                    X
+                                </button>  
+                            </li>
+                            <li className="lg:text-lg text-center">Edit {playerEditing}'s Score</li>
+                            {turns.map( (t, i) => {
+                                let score = t.find(s => s.player === playerEditing);
+                                if (score) {
+                                    return (
+                                        <EditableTurn key={score.player + "turn" + i}
+                                            turnScore={score}
+                                            turnIndex={i}
+                                            player={playerEditing}
+                                            updateTurnScore={(newScore : TurnScore) => {
+                                                let turnsCopy = [...turns];
+
+                                                let indexToUpdate = turnsCopy[i].findIndex(s => s.player === playerEditing);
+                                                if (indexToUpdate >= 0) {
+                                                    turnsCopy[i][indexToUpdate] = newScore;
+                                                }
+                                                setTurns(turnsCopy);
+                                            }}
+                                            scoreBeingEdited={scoreBeingEdited}
+                                            setScoreBeingEdited={(score) => setScoreBeingEdited(score)}
                                         />
+                                    )
+                                }
+                            })}
+                        </ul>
+                    </div>
+                    <div className="flex justify-center lg:w-100 mx-auto">
+                        {phase === "play" && currentPlayers.map((p, index) => {
+                            return (
+                                <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
+                                    <div className="card-body p-5">
+                                        <PlayerInfo
+                                            name={p}
+                                            score={totals[index]}
+                                            reverse={index > 0}
+                                            isDealer={p === dealer}
+                                            onDrawerOpen={() => setPlayerEditing(p)}
+                                        />
+                                        <div className="justify-center card-actions">
+                                            <button
+                                                className="btn"
+                                                onClick={() => pegForPlayer(p)}
+                                            >
+                                                Peg
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        )
-                    })}
-                    {phase === 'crib' && currentPlayers.map( (p, index) => {
-                        return (
-                        <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
-                                <div className="card-body p-5">
-                                    <PlayerInfo
-                                        name={p}
-                                        score={totals[index]}
-                                        reverse={index > 0}
-                                        isDealer={p === dealer}
-                                    />
-                                    {dealer === p && (
+                            )
+                        })}
+                        {phase === "show" && currentPlayers.map((p, index) => {
+                            // dealer scores second - disable if dealer and no scores, or not deal and ANY scores, or BOTH players scored
+                            let disableScoring = (p === dealer && !currentTurn.some(s => s.show != null)) 
+                                            || (p !== dealer && currentTurn.some(s => s.show != null))
+                                            || currentTurn.every(s => s.show != null);
+                            return (
+                                <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
+                                    <div className="card-body p-5">
+                                        <PlayerInfo
+                                            name={p}
+                                            score={totals[index]}
+                                            reverse={index > 0}
+                                            isDealer={p === dealer}
+                                            onDrawerOpen={() => setPlayerEditing(p)}
+                                        />
                                         <div className="justify-center card-actions gap-5">
                                             <ScoreInput
-                                                disabled={turns[turns.length - 1].some(
-                                                    ts => ts.crib != null
-                                                )}
+                                                disabled={disableScoring}
                                                 updater={(score: number) => updatePlayerScoreThisTurn(p, score)}
                                             />
                                         </div>
-                                    )}
+                                    </div>
                                 </div>
-                            </div>
-                        )
-                    })
-                    }
+                            )
+                        })}
+                        {phase === 'crib' && currentPlayers.map( (p, index) => {
+                            return (
+                            <div className="card w-96 bg-base-100 card-xl shadow-sm" key={p}>
+                                    <div className="card-body p-5">
+                                        <PlayerInfo
+                                            name={p}
+                                            score={totals[index]}
+                                            reverse={index > 0}
+                                            isDealer={p === dealer}
+                                            onDrawerOpen={() => setPlayerEditing(p)}
+                                        />
+                                        {dealer === p && (
+                                            <div className="justify-center card-actions gap-5">
+                                                <ScoreInput
+                                                    disabled={turns[turns.length - 1].some(
+                                                        ts => ts.crib != null
+                                                    )}
+                                                    updater={(score: number) => updatePlayerScoreThisTurn(p, score)}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )
+                        })
+                        }
+
+                    </div>
                 </div>
                 <WinnerDialog
                     winner={currentPlayers[winnerIndex]}

@@ -268,26 +268,6 @@ const getLeaderBoardEntry = (
     }
 };
 
-
-export const generateDummyTurnsArray = (p1 : string, p2 : string) => {
-    let numTurns = Math.floor(Math.random() * 15) + 5;
-    let turnsArr : Turn[] = []
-    for (let i = 0; i < numTurns; i++) {
-        turnsArr.push([
-            {
-                player: p1,
-                play: Math.floor(Math.random() * 8) + 2
-            },
-            {
-                player: p2,
-                play: Math.floor(Math.random() * 8) + 2
-            }
-        ])
-    }
-
-    return turnsArr
-}
-
 export const capitalize = (str: string) => str.split("")
     .map((c, i) => i === 0 ? c.toUpperCase() : c)
     .join("");

@@ -22,7 +22,6 @@ import './App.css';
 import { APP_TITLE, Home } from './Home';
 import { Setup } from './Setup';
 import { Play } from './Play';
-import { generateDummyTurnsArray } from './GameResults';
 
 const DEFAULT_THEME = "light";
 const OTHER_THEME = "dark";
@@ -143,7 +142,7 @@ const App = () => {
                         viewBox="0 0 24 24"
                         strokeWidth={1.75}
                         stroke="currentColor"
-                        className="size-7"
+                        className="size-7 cursor-pointer"
                         onClick={() => {
                             emailDialog.current?.showModal();
                         }}
